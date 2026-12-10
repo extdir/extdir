@@ -6,8 +6,21 @@
 #
 #   (crontab -l; cat deploy/cron/crontab) | crontab -
 #
-# Paths are written out in full and the interpreter is /usr/bin/php83, because cron
-# runs with a minimal PATH where `php` is either missing or an older default.
+# Paths are written out in full because cron runs with a minimal PATH where a bare
+# `php` is either missing or something else.
+#
+# The interpreter is /usr/bin/php, Uberspace's wrapper, which dispatches to the
+# version set by `uberspace tools version use php`. These lines used to name
+# /usr/bin/php83 instead, on the reasoning that a version in the path is safer than
+# a default that could move under us. That reasoning was backwards and cost eight
+# days: Uberspace moved the account to PHP 8.5 and removed the versioned binaries,
+# so every job here failed with "No such file or directory" from 2 December 2026
+# until it was noticed on the 10th. The wrapper is the supported entry point and
+# the one thing on this host guaranteed to keep existing.
+#
+# The version is therefore an account-wide setting, not a per-site one, and this
+# account runs six sites. Pinning a version for extdir alone is not possible here;
+# what protects us is that CI tests the version the account is on.
 #
 # Note the absence of a directory variable. cron does not expand variables inside a
 # variable assignment: `EXTDIR=$HOME/websites/extdir.com` stores the literal text
@@ -40,22 +53,22 @@
 # Shopware release timeline. Rarely changes, but everything downstream depends on
 # it: the compatibility matrix columns and every maintenance status are measured
 # against these dates.
-17 3 * * 1   cd $HOME/websites/extdir.com && /usr/bin/php83 bin/console app:shopware:sync-versions >> $HOME/logs/extdir-cron.log 2>&1
+17 3 * * 1   cd $HOME/websites/extdir.com && /usr/bin/php bin/console app:shopware:sync-versions >> $HOME/logs/extdir-cron.log 2>&1
 
 # Package metadata from Packagist. Cheap and the primary source of truth.
-23 3 * * *   cd $HOME/websites/extdir.com && /usr/bin/php83 bin/console app:ingest:packagist >> $HOME/logs/extdir-cron.log 2>&1
+23 3 * * *   cd $HOME/websites/extdir.com && /usr/bin/php bin/console app:ingest:packagist >> $HOME/logs/extdir-cron.log 2>&1
 
 # Extensions published to GitHub but never to Packagist. Weekly is enough, a
 # repository that was never submitted to Packagist is not moving fast.
-41 4 * * 2   cd $HOME/websites/extdir.com && /usr/bin/php83 bin/console app:ingest:github >> $HOME/logs/extdir-cron.log 2>&1
+41 4 * * 2   cd $HOME/websites/extdir.com && /usr/bin/php bin/console app:ingest:github >> $HOME/logs/extdir-cron.log 2>&1
 
 # Repository signals, then maintenance status and ranking. Must follow ingestion,
 # so it runs well after it rather than in parallel.
-11 5 * * *   cd $HOME/websites/extdir.com && /usr/bin/php83 bin/console app:signals:refresh >> $HOME/logs/extdir-cron.log 2>&1
+11 5 * * *   cd $HOME/websites/extdir.com && /usr/bin/php bin/console app:signals:refresh >> $HOME/logs/extdir-cron.log 2>&1
 
 # Download locations. Needs the licence status that enrichment has just settled,
 # since an unlicensed extension is never offered a maintainer archive.
-47 5 * * *   cd $HOME/websites/extdir.com && /usr/bin/php83 bin/console app:distribution:resolve >> $HOME/logs/extdir-cron.log 2>&1
+47 5 * * *   cd $HOME/websites/extdir.com && /usr/bin/php bin/console app:distribution:resolve >> $HOME/logs/extdir-cron.log 2>&1
 
 # Extension icons: confirm each one still exists where its metadata claims.
 #
@@ -68,15 +81,15 @@
 #
 # Runs after the catalogue is otherwise settled because it is the slowest job per
 # request served, a HEAD to a few hundred forges, about two minutes.
-29 6 * * 3   cd $HOME/websites/extdir.com && /usr/bin/php83 bin/console app:ui:verify-icons >> $HOME/logs/extdir-cron.log 2>&1
+29 6 * * 3   cd $HOME/websites/extdir.com && /usr/bin/php bin/console app:ui:verify-icons >> $HOME/logs/extdir-cron.log 2>&1
 
 # security.txt, rewritten with a fresh expiry. RFC 9116 treats a past Expires as
 # invalid, and a file written once decays silently: it keeps serving and only a
 # validator ever notices. Milliseconds, no network.
-51 6 * * *   cd $HOME/websites/extdir.com && /usr/bin/php83 bin/console app:ui:security-txt >> $HOME/logs/extdir-cron.log 2>&1
+51 6 * * *   cd $HOME/websites/extdir.com && /usr/bin/php bin/console app:ui:security-txt >> $HOME/logs/extdir-cron.log 2>&1
 
 # Categories, recomputed from stored data. Seconds, no network.
-13 6 * * *   cd $HOME/websites/extdir.com && /usr/bin/php83 bin/console app:taxonomy:classify >> $HOME/logs/extdir-cron.log 2>&1
+13 6 * * *   cd $HOME/websites/extdir.com && /usr/bin/php bin/console app:taxonomy:classify >> $HOME/logs/extdir-cron.log 2>&1
 
 # Packagist install counts for the boards.
 #
@@ -94,7 +107,7 @@
 # Nothing it writes affects ranking. The counts are shown on /boards and read by no
 # scoring code; RankingScore cannot even accept them without changing its signature,
 # and a test fails the build if it ever does.
-37 4 * * 4   cd $HOME/websites/extdir.com && /usr/bin/php83 bin/console app:signals:packagist >> $HOME/logs/extdir-cron.log 2>&1
+37 4 * * 4   cd $HOME/websites/extdir.com && /usr/bin/php bin/console app:signals:packagist >> $HOME/logs/extdir-cron.log 2>&1
 
 # Supply-chain security findings from Plumb, shown on extension pages and counted on
 # /stats. Never ranked on: they are a third party's scores, produced by an algorithm
@@ -107,7 +120,7 @@
 # Friday, in the gap after the Thursday Packagist install counts and before the weekend,
 # and after 05:11 so the daily signals refresh has already settled which extensions are
 # listed before this asks what their pipelines look like.
-19 5 * * 5   cd $HOME/websites/extdir.com && /usr/bin/php83 bin/console app:signals:plumb >> $HOME/logs/extdir-cron.log 2>&1
+19 5 * * 5   cd $HOME/websites/extdir.com && /usr/bin/php bin/console app:signals:plumb >> $HOME/logs/extdir-cron.log 2>&1
 
 # Database backup, kept for 14 days.
 30 2 * * *   $HOME/websites/extdir.com/deploy/backup.sh >> $HOME/logs/extdir-backup.log 2>&1

@@ -26,9 +26,14 @@ APP_DOMAIN="extdir.com"
 # DocumentRoot, so the directory name is load-bearing rather than cosmetic.
 REMOTE_PATH="${EXTDIR_PATH:-/home/amer/websites/extdir.com}"
 DB_NAME="${EXTDIR_DB:-amer_extdir}"
-# Uberspace 7 spells it php83, no dot, no hyphen. Bare `php` may be an older
-# default and the resulting failure is confusing.
-PHP_BIN="/usr/bin/php83"
+# /usr/bin/php is Uberspace's wrapper and dispatches to the version chosen with
+# `uberspace tools version use php`. This used to name /usr/bin/php83, on the
+# reasoning that a version in the path beats a default that can move. Uberspace
+# then moved the account to PHP 8.5 and deleted the versioned binaries, so that
+# path stopped existing and took every cron job down for eight days. This script
+# would have failed at its next run for the same reason. The wrapper is the
+# supported entry point; the version it resolves to is an account-wide setting.
+PHP_BIN="/usr/bin/php"
 TRUSTED_HOSTS='^(localhost|extdir\.com|www\.extdir\.com)$'
 
 SKIP_TESTS=0; ALLOW_DIRTY=0; REMOTE_ONLY=0; DRY_RUN=0

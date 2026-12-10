@@ -36,7 +36,17 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # The version composer.lock resolves for, via the platform pin in composer.json.
   PHP_VERSION: '8.3'
+  # The version the server actually runs. On Uberspace this is an account-wide
+  # setting, `uberspace tools version use php`, not something a single site picks,
+  # and Uberspace moves it without asking: it went from 8.3 to 8.5 in December 2026
+  # and removed the versioned binaries, which took every cron job down for eight
+  # days. The account hosts six sites, so pinning it back for extdir alone is not
+  # an option, which leaves testing it as the only real protection.
+  #
+  # When `uberspace tools version use php` reports something else, change this line.
+  PHP_VERSION_PRODUCTION: '8.5'
 
 jobs:
   static:
@@ -72,8 +82,18 @@ jobs:
           PHP_CS_FIXER_IGNORE_ENV: 1
 
   tests:
-    name: Tests
+    name: Tests (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
+
+    strategy:
+      # Both versions must pass, so neither is told to stand down when the other
+      # fails. Seeing only one of the two go red is the whole value here.
+      fail-fast: false
+      matrix:
+        # These mirror PHP_VERSION and PHP_VERSION_PRODUCTION above and have to be
+        # written out again, because the env context is not available to a matrix.
+        # Change them together.
+        php: ['8.3', '8.5']
 
     services:
       mariadb:
@@ -99,7 +119,7 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: ${{ env.PHP_VERSION }}
+          php-version: ${{ matrix.php }}
           extensions: intl, pdo_mysql, zip
           coverage: none
           tools: composer:v2
@@ -142,12 +162,15 @@ jobs:
     #
     # Neither is visible to a dev/test run with the full dependency set, which is
     # what the other two jobs are.
+    #
+    # This one runs on the production PHP rather than the baseline, because its
+    # whole purpose is to do what the server does. The test matrix covers both.
     steps:
       - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: ${{ env.PHP_VERSION }}
+          php-version: ${{ env.PHP_VERSION_PRODUCTION }}
           extensions: intl, pdo_mysql, zip
           coverage: none
           tools: composer:v2
